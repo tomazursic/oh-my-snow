@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="sl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Snow check</title>
+<title>Snežna napoved</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>❄</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -84,37 +84,124 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--snow);outline-offse
 footer{color:var(--muted);font-size:.8rem;margin-top:24px}
 footer a{color:inherit}
 @media (prefers-reduced-motion:no-preference){.day i{transition:height .3s ease}}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.lang{flex:none;padding:4px 0 0}
+.lang button{padding:4px 10px;font-size:.8rem}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>Snow check</h1>
-    <p class="sub" id="sub">Loading forecasts…</p>
+  <header class="top">
+    <div>
+      <h1 data-t="title"></h1>
+      <p class="sub" id="sub"></p>
+    </div>
+    <nav class="filters lang" id="lang" aria-label="Jezik / Language"></nav>
   </header>
-  <input type="search" id="q" class="search" placeholder="Search resort, region or country" aria-label="Search resorts" autocomplete="off" enterkeyhint="search">
-  <nav class="filters" id="filters" aria-label="Country"></nav>
-  <nav class="filters subtabs" id="subtabs" aria-label="Region"></nav>
-  <nav class="filters subtabs" id="view" aria-label="Show"></nav>
-  <div id="out"><p class="status">Loading forecasts…</p></div>
-  <footer>
-    Forecast snow, wind and temperature are modelled at each resort’s summit by
-    <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0). They are forecasts, not measurements:
-    always confirm lifts and avalanche danger on the official links.
-  </footer>
+  <input type="search" id="q" class="search" autocomplete="off" enterkeyhint="search">
+  <nav class="filters" id="filters"></nav>
+  <nav class="filters subtabs" id="subtabs"></nav>
+  <nav class="filters subtabs" id="view"></nav>
+  <div id="out"><p class="status" data-t="loading"></p></div>
+  <footer id="foot"></footer>
 </div>
 <script>
 const API = "https://api.open-meteo.com/v1/forecast";
 const PAST_DAYS = 2;
 const TOP_N = 5;
 // top: "All" or country code. sub: "All" or region. best: show only the Top N by score.
-const state = { rows: [], top: "All", sub: "All", best: true, q: "", services: {}, th: {} };
+const state = { rows: [], top: "All", sub: "All", best: true, q: "", services: {}, th: {}, updated: null, error: null };
 // Lowercase, no accents, no spaces: "molltaler" finds "Mölltaler", "sanpellegrino" finds "San Pellegrino"
-const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const r0 = v => (v == null || isNaN(v)) ? "–" : Math.round(v);
-const dayName = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2);
+
+// ---- Translations. Default Slovenian, switch to English with the SI / EN buttons. ----
+const LANGS = { sl: "SI", en: "EN" };
+let lang = localStorage.getItem("lang") in LANGS ? localStorage.getItem("lang") : "sl";
+// Slovenian plural: 1 smučišče, 2 smučišči, 3–4 smučišča, 5+ smučišč
+const plSl = (n, f) => { const m = n % 100; return m === 1 ? f[0] : m === 2 ? f[1] : m === 3 || m === 4 ? f[2] : f[3]; };
+const T = {
+  sl: {
+    locale: "sl-SI", title: "Snežna napoved", loading: "Nalagam napoved…",
+    search: "Išči smučišče, regijo ali državo", searchLabel: "Iskanje smučišč",
+    navCountry: "Država", navRegion: "Regija", navView: "Prikaz",
+    sub: (n, time) => `${n} ${plSl(n, ["smučišče", "smučišči", "smučišča", "smučišč"])}. Posodobljeno ${time}.`,
+    notLoaded: "Napoved ni naložena.",
+    error: m => `Napovedi ni bilo mogoče naložiti (${m}). Preverite povezavo in osvežite stran. Če ste datoteko odprli neposredno, mapo raje postrežite: <code>python -m http.server</code>.`,
+    footer: `Sneg, veter in temperatura so modelirani na vrhu vsakega smučišča (<a href="https://open-meteo.com">Open-Meteo</a>, CC BY 4.0). To so napovedi, ne meritve: žičnice in plazovno nevarnost vedno preverite na uradnih povezavah.`,
+    all: "Vse", allIn: c => `Vsa ${c}`, top: n => `★ Top ${n} danes`, bySnow: "Vse · po snegu",
+    found: (n, q) => n ? `Zadetki za „${q}“: ${n}.` : `Ni zadetkov za „${q}“.`,
+    introTop: (n, where) => `Najboljših ${n} za smučanje danes${where ? ` – ${where}` : ""}. Razvrščeno po novem in prihajajočem snegu, snežni odeji in soncu; veter in toplota oceno znižata.`,
+    today: "Danes", base: "Spodaj", summit: "Vrh", vertical: n => `višinska razlika ${n} m`,
+    depthTitle: "Modelirana naravna snežna odeja (brez umetnega zasneževanja)", depthBase: n => `odeja · spodaj ${n}`,
+    next48: "naslednjih 48 h", weekAria: "Sneg v cm: 2 pretekla dneva, danes in 6 dni naprej",
+    wxAria: "Dnevno vreme na vrhu z najvišjo temperaturo",
+    last48: "Zadnjih 48 h", days7: "7 dni", gusts: "Sunki", summitT: (a, b) => `${a} do ${b} °C`, fl: "Ničta izoterma",
+    lifts: "Stanje žičnic", avalanche: "Plazovi", na: "ni podatka",
+    flag: { powderComing: "Prihaja pršič", fresh: "Svež sneg", wind: "Veter lahko ustavi žičnice", warm: "Ničta izoterma nad vrhom" },
+    why: { fresh: n => `${n} cm novega`, coming: n => `${n} cm prihaja`, depth: n => `${n} cm odeje`,
+      sky: w => `danes ${w}`, windy: n => `vetrovno ${n} km/h`, warm: "toplo" },
+    wx: { none: "Ni podatkov", clear: "Jasno", partly: "Delno oblačno", overcast: "Oblačno", fog: "Megla", drizzle: "Rosenje",
+      rain: "Dež", snow: "Sneg", showers: "Plohe", snowShowers: "Snežne plohe", storm: "Nevihta" },
+    countries: { IT: "Italija", AT: "Avstrija", SI: "Slovenija", FR: "Francija", CH: "Švica", DE: "Nemčija" },
+    regions: { Austria: "Avstrija", Slovenia: "Slovenija", "Aosta Valley": "Dolina Aoste" }
+  },
+  en: {
+    locale: "en-GB", title: "Snow check", loading: "Loading forecasts…",
+    search: "Search resort, region or country", searchLabel: "Search resorts",
+    navCountry: "Country", navRegion: "Region", navView: "Show",
+    sub: (n, time) => `${n} resort${n === 1 ? "" : "s"}. Updated ${time}.`,
+    notLoaded: "Forecast not loaded.",
+    error: m => `Couldn’t load the forecast (${m}). Check your connection and reload. If you opened the file directly, serve the folder instead: <code>python -m http.server</code>.`,
+    footer: `Forecast snow, wind and temperature are modelled at each resort’s summit by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0). They are forecasts, not measurements: always confirm lifts and avalanche danger on the official links.`,
+    all: "All", allIn: c => `All ${c}`, top: n => `★ Top ${n} today`, bySnow: "All · by snow",
+    found: (n, q) => n ? `${n} resort${n > 1 ? "s" : ""} found for “${q}”.` : `No resort found for “${q}”.`,
+    introTop: (n, where) => `Best ${n} for skiing today${where ? ` in ${where}` : ""}, ranked by fresh and coming snow, snow depth and sun. Wind and warmth count against.`,
+    today: "Today", base: "Base", summit: "Summit", vertical: n => `${n} m vertical`,
+    depthTitle: "Modelled natural snow depth (no snowmaking)", depthBase: n => `depth · base ${n}`,
+    next48: "next 48 h", weekAria: "Snowfall in cm: 2 past days, today and 6 days ahead",
+    wxAria: "Daily weather at the summit, with max temperature",
+    last48: "Last 48 h", days7: "7 days", gusts: "Gusts", summitT: (a, b) => `${a} to ${b} °C`, fl: "Freezing level",
+    lifts: "Lift status", avalanche: "Avalanche", na: "n/a",
+    flag: { powderComing: "Powder coming", fresh: "Fresh snow", wind: "Wind hold risk", warm: "Freezing level above summit" },
+    why: { fresh: n => `${n} cm fresh`, coming: n => `${n} cm coming`, depth: n => `${n} cm depth`,
+      sky: w => `${w} today`, windy: n => `windy ${n} km/h`, warm: "warm" },
+    wx: { none: "No data", clear: "Clear", partly: "Partly cloudy", overcast: "Overcast", fog: "Fog", drizzle: "Drizzle",
+      rain: "Rain", snow: "Snow", showers: "Rain showers", snowShowers: "Snow showers", storm: "Thunderstorm" },
+    countries: { IT: "Italy", AT: "Austria", SI: "Slovenia", FR: "France", CH: "Switzerland", DE: "Germany" },
+    regions: {}
+  }
+};
+const L = () => T[lang];
+const country = c => L().countries[c] || c;
+const region = g => L().regions[g] || g;
+const dayName = iso => new Date(iso + "T12:00:00").toLocaleDateString(L().locale, { weekday: "short" }).slice(0, 2);
+
+// Static texts, language buttons, subtitle and error. Called on load and on language switch.
+function renderChrome() {
+  document.documentElement.lang = lang;
+  document.title = L().title;
+  document.querySelectorAll("[data-t]").forEach(el => el.textContent = L()[el.dataset.t]);
+  const q = document.getElementById("q");
+  q.placeholder = L().search; q.setAttribute("aria-label", L().searchLabel);
+  document.getElementById("filters").setAttribute("aria-label", L().navCountry);
+  document.getElementById("subtabs").setAttribute("aria-label", L().navRegion);
+  document.getElementById("view").setAttribute("aria-label", L().navView);
+  document.getElementById("foot").innerHTML = L().footer;
+  document.getElementById("sub").textContent = state.error ? L().notLoaded
+    : state.updated ? L().sub(state.rows.length, state.updated.toLocaleTimeString(L().locale, { hour: "2-digit", minute: "2-digit" }))
+    : L().loading;
+  if (state.error) document.getElementById("out").innerHTML = `<p class="status">${L().error(esc(state.error))}</p>`;
+  const el = document.getElementById("lang");
+  el.innerHTML = Object.entries(LANGS).map(([k, label]) =>
+    `<button type="button" aria-pressed="${k === lang}" lang="${k}">${label}</button>`).join("");
+  el.querySelectorAll("button").forEach((b, i) => b.onclick = () => {
+    lang = Object.keys(LANGS)[i]; localStorage.setItem("lang", lang);
+    renderChrome(); if (state.rows.length) { renderFilters(); render(); }
+  });
+}
 
 async function load() {
   try {
@@ -137,30 +224,28 @@ async function load() {
     });
     const get = async q => {
       const res = await fetch(API + "?" + q);
-      if (!res.ok) throw new Error("Open-Meteo answered " + res.status);
+      if (!res.ok) throw new Error("Open-Meteo " + res.status);
       const j = await res.json();
       return Array.isArray(j) ? j : [j];
     };
     const [json, jsonBase] = await Promise.all([get(p), get(pb)]);
     state.rows = rs.map((r, i) => summarise(r, json[i], jsonBase[i]));
-    document.getElementById("sub").textContent =
-      `${rs.length} resorts. Updated ${new Date().toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})}.`;
-    renderFilters(); render();
+    state.updated = new Date();
+    renderChrome(); renderFilters(); render();
   } catch (e) {
-    document.getElementById("sub").textContent = "Forecast not loaded.";
-    document.getElementById("out").innerHTML =
-      `<p class="status">Couldn’t load the forecast (${esc(e.message)}). Check your connection and reload. If you opened the file directly, serve the folder instead: <code>python -m http.server</code>.</p>`;
+    state.error = e.message; renderChrome();
   }
 }
 
 const depthCm = w => { const v = w && w.current && w.current.snow_depth; return v == null ? null : v * 100; };
 
-// WMO weather code -> [icon, label]
-const wx = c => c == null ? ["", "No data"]
-  : c === 0 ? ["☀️", "Clear"] : c <= 2 ? ["🌤️", "Partly cloudy"] : c === 3 ? ["☁️", "Overcast"]
-  : c <= 48 ? ["🌫️", "Fog"] : c <= 57 ? ["🌦️", "Drizzle"] : c <= 67 ? ["🌧️", "Rain"]
-  : c <= 77 ? ["🌨️", "Snow"] : c <= 82 ? ["🌦️", "Rain showers"] : c <= 86 ? ["🌨️", "Snow showers"]
-  : ["⛈️", "Thunderstorm"];
+// WMO weather code -> [icon, label key]
+const wx = c => c == null ? ["", "none"]
+  : c === 0 ? ["☀️", "clear"] : c <= 2 ? ["🌤️", "partly"] : c === 3 ? ["☁️", "overcast"]
+  : c <= 48 ? ["🌫️", "fog"] : c <= 57 ? ["🌦️", "drizzle"] : c <= 67 ? ["🌧️", "rain"]
+  : c <= 77 ? ["🌨️", "snow"] : c <= 82 ? ["🌦️", "showers"] : c <= 86 ? ["🌨️", "snowShowers"]
+  : ["⛈️", "storm"];
+const wxLabel = c => L().wx[wx(c)[1]];
 
 function summarise(r, w, wb) {
   const s = w.daily.snowfall_sum.map(v => v || 0);
@@ -182,11 +267,12 @@ function summarise(r, w, wb) {
     depthTop: depthCm(w),
     depthBase: r.base ? depthCm(wb) : null
   };
+  // Flags and reasons keep translation keys, so they follow the language switch.
   row.flags = [];
-  if (row.next48 >= state.th.powder_cm_48h) row.flags.push(["powder", "Powder coming"]);
-  if (row.past48 >= state.th.powder_cm_48h) row.flags.push(["powder", "Fresh snow"]);
-  if (row.gust >= state.th.gust_kmh) row.flags.push(["wind", "Wind hold risk"]);
-  if (row.fl != null && row.fl > row.summit) row.flags.push(["warm", "Freezing level above summit"]);
+  if (row.next48 >= state.th.powder_cm_48h) row.flags.push(["powder", "powderComing"]);
+  if (row.past48 >= state.th.powder_cm_48h) row.flags.push(["powder", "fresh"]);
+  if (row.gust >= state.th.gust_kmh) row.flags.push(["wind", "wind"]);
+  if (row.fl != null && row.fl > row.summit) row.flags.push(["warm", "warm"]);
   scoreRow(row);
   return row;
 }
@@ -200,23 +286,23 @@ function scoreRow(row) {
   row.score = row.past48 + 0.5 * row.next48 + 0.1 * Math.min(depth, 150) + sky
     - 0.3 * Math.max(0, gust - 50) - (warm ? 15 : 0);
   row.why = [];
-  if (row.past48 >= 5) row.why.push(`${r0(row.past48)} cm fresh`);
-  if (row.next48 >= 5) row.why.push(`${r0(row.next48)} cm coming`);
-  if (depth >= 5) row.why.push(`${r0(depth)} cm depth`);
-  if (code != null) row.why.push(wx(code)[1].toLowerCase() + " today");
-  if (gust >= state.th.gust_kmh) row.why.push(`windy ${r0(gust)} km/h`);
-  if (warm) row.why.push("warm");
+  if (row.past48 >= 5) row.why.push(["fresh", r0(row.past48)]);
+  if (row.next48 >= 5) row.why.push(["coming", r0(row.next48)]);
+  if (depth >= 5) row.why.push(["depth", r0(depth)]);
+  if (code != null) row.why.push(["sky", code]);
+  if (gust >= state.th.gust_kmh) row.why.push(["windy", r0(gust)]);
+  if (warm) row.why.push(["warm"]);
 }
-
-const COUNTRY_NAMES = { IT: "Italy", AT: "Austria", SI: "Slovenia", FR: "France", CH: "Switzerland", DE: "Germany" };
+const whyText = row => row.why.map(([k, v]) => k === "sky" ? L().why.sky(wxLabel(v).toLowerCase())
+  : typeof L().why[k] === "function" ? L().why[k](v) : L().why[k]).join(" · ");
 
 // Row 1: All + countries. Row 2: regions of the chosen country. Row 3: Top N or all resorts.
 function renderFilters() {
   const tops = ["All", ...new Set(state.rows.map(r => r.country))];
   const chip = (label, on, extra = "") => `<button type="button" aria-pressed="${on}"${extra}>${label}</button>`;
   const el = document.getElementById("filters");
-  el.innerHTML = tops.map(g => g === "All" ? chip("All", g === state.top)
-    : chip(esc(g), g === state.top, ` title="${esc(COUNTRY_NAMES[g] || g)}"`)).join("");
+  el.innerHTML = tops.map(g => g === "All" ? chip(L().all, g === state.top)
+    : chip(esc(g), g === state.top, ` title="${esc(country(g))}"`)).join("");
   el.querySelectorAll("button").forEach((b, i) => b.onclick = () => {
     state.top = tops[i]; state.sub = "All"; clearSearch(); renderFilters(); render();
   });
@@ -224,14 +310,14 @@ function renderFilters() {
   let subs = [];
   if (state.top !== "All") {
     const regions = [...new Set(state.rows.filter(r => r.country === state.top).map(r => r.region))];
-    if (regions.length > 1) subs = [["All", `All ${COUNTRY_NAMES[state.top] || state.top}`], ...regions.map(g => [g, g])];
+    if (regions.length > 1) subs = [["All", L().allIn(country(state.top))], ...regions.map(g => [g, region(g)])];
   }
   const sub = document.getElementById("subtabs");
   sub.hidden = !subs.length;
   sub.innerHTML = subs.map(([id, label]) => chip(esc(label), id === state.sub)).join("");
   sub.querySelectorAll("button").forEach((b, i) => b.onclick = () => { state.sub = subs[i][0]; clearSearch(); renderFilters(); render(); });
 
-  const views = [[true, `★ Top ${TOP_N} today`], [false, "All · by snow"]];
+  const views = [[true, L().top(TOP_N)], [false, L().bySnow]];
   const view = document.getElementById("view");
   view.innerHTML = views.map(([v, label]) => chip(label, v === state.best)).join("");
   view.querySelectorAll("button").forEach((b, i) => b.onclick = () => { state.best = views[i][0]; clearSearch(); renderFilters(); render(); });
@@ -244,51 +330,52 @@ function render() {
   const top = !q && state.best;
   const scoped = state.rows
     .filter(r => state.top === "All" || (r.country === state.top && (state.sub === "All" || r.region === state.sub)));
+  // Search matches country names and translated region names in both languages
+  const names = r => [r.name, r.aka || "", r.region, T.sl.regions[r.region] || "", T.en.countries[r.country] || "", T.sl.countries[r.country] || ""];
   const rows = q
     ? state.rows.filter(state.rows.some(r => norm(r.country) === q) ? r => norm(r.country) === q // exact country code, e.g. "at"
-      : r => [r.name, r.aka || "", r.region, COUNTRY_NAMES[r.country] || ""].some(f => norm(f).includes(q)))
+      : r => names(r).some(f => norm(f).includes(q)))
       .sort((a, b) => b.next48 - a.next48 || b.past48 - a.past48)
     : top
     ? [...scoped].sort((a, b) => b.score - a.score).slice(0, TOP_N)
     : scoped.sort((a, b) => b.next48 - a.next48 || b.past48 - a.past48);
-  const where = state.sub !== "All" ? state.sub : state.top !== "All" ? COUNTRY_NAMES[state.top] || state.top : "";
+  const where = state.sub !== "All" ? region(state.sub) : state.top !== "All" ? country(state.top) : "";
   const max = Math.max(5, ...rows.flatMap(r => r.days));
-  const intro = q
-    ? `<p class="intro">${rows.length ? `${rows.length} resort${rows.length > 1 ? "s" : ""} found` : "No resort found"} for “${esc(state.q.trim())}”.</p>`
-    : top ? `<p class="intro">Best ${Math.min(TOP_N, rows.length)} for skiing today${where ? ` in ${esc(where)}` : ""}, ranked by fresh and coming snow, snow depth and sun. Wind and warmth count against.</p>` : "";
+  const intro = q ? `<p class="intro">${L().found(rows.length, esc(state.q.trim()))}</p>`
+    : top ? `<p class="intro">${L().introTop(Math.min(TOP_N, rows.length), esc(where))}</p>` : "";
   document.getElementById("out").innerHTML = `${intro}<ul class="list">${rows.map((r, idx) => {
     const av = state.services[r.avalanche] || {};
     const cls = r.flags.length ? r.flags[0][0] : "";
     const bars = r.days.map((v, i) => {
       const kind = i < PAST_DAYS ? "past" : (i === PAST_DAYS ? "today" : "");
-      return `<div class="day ${kind}"><span class="v">${v >= 1 ? Math.round(v) : ""}</span><i style="height:${Math.round(v / max * 40)}px"></i><span class="d">${i === PAST_DAYS ? "Today" : dayName(r.dates[i])}</span></div>`;
+      return `<div class="day ${kind}"><span class="v">${v >= 1 ? Math.round(v) : ""}</span><i style="height:${Math.round(v / max * 40)}px"></i><span class="d">${i === PAST_DAYS ? L().today : dayName(r.dates[i])}</span></div>`;
     }).join("");
     return `<li class="resort ${cls}">
       <div class="head">
         <div><h2 class="name">${top ? `<span class="rank">#${idx + 1}</span>` : ""}${esc(r.name)}</h2>
-          ${top && r.why.length ? `<div class="why">${esc(r.why.join(" · "))}</div>` : ""}
-          <div class="meta">${esc(r.region)}, ${esc(r.country)}. ${r.base ? `Base ${r.base} m · ` : ""}Summit ${r.summit} m${r.base ? ` (${r.summit - r.base} m vertical)` : ""}</div></div>
+          ${top && r.why.length ? `<div class="why">${esc(whyText(r))}</div>` : ""}
+          <div class="meta">${esc(region(r.region))}, ${esc(r.country)}. ${r.base ? `${L().base} ${r.base} m · ` : ""}${L().summit} ${r.summit} m${r.base ? ` (${L().vertical(r.summit - r.base)})` : ""}</div></div>
         <div class="stats">
-          <div class="big depth" title="Modelled natural snow depth (no snowmaking)"><b><i aria-hidden="true">⛰</i>${r0(r.depthTop)}<small>cm</small></b><span>depth · base ${r0(r.depthBase)}</span></div>
-          <div class="big"><b>${r0(r.next48)}<small>cm</small></b><span>next 48 h</span></div>
+          <div class="big depth" title="${L().depthTitle}"><b><i aria-hidden="true">⛰</i>${r0(r.depthTop)}<small>cm</small></b><span>${L().depthBase(r0(r.depthBase))}</span></div>
+          <div class="big"><b>${r0(r.next48)}<small>cm</small></b><span>${L().next48}</span></div>
         </div>
       </div>
-      <div class="week" aria-label="Snowfall in cm: 2 past days, today and 6 days ahead">${bars}</div>
-      <div class="wx" aria-label="Daily weather at the summit, with max temperature">${r.days.map((_, i) => {
-        const [icon, label] = wx(r.codes[i]);
+      <div class="week" aria-label="${L().weekAria}">${bars}</div>
+      <div class="wx" aria-label="${L().wxAria}">${r.days.map((_, i) => {
+        const icon = wx(r.codes[i])[0], label = wxLabel(r.codes[i]);
         return `<div class="${i < PAST_DAYS ? "past" : ""}" title="${label}"><span role="img" aria-label="${label}">${icon}</span><small>${r0(r.tmaxs[i])}°</small></div>`;
       }).join("")}</div>
       <div class="facts">
-        <span>Last 48 h <b>${r0(r.past48)} cm</b></span>
-        <span>7 days <b>${r0(r.week)} cm</b></span>
-        <span>Gusts <b>${r0(r.gust)} km/h</b></span>
-        <span>Summit <b>${r0(r.tmin)} to ${r0(r.tmax)} °C</b></span>
-        <span>Freezing level <b>${r0(r.fl)} m</b></span>
+        <span>${L().last48} <b>${r0(r.past48)} cm</b></span>
+        <span>${L().days7} <b>${r0(r.week)} cm</b></span>
+        <span>${L().gusts} <b>${r0(r.gust)} km/h</b></span>
+        <span>${L().summit} <b>${L().summitT(r0(r.tmin), r0(r.tmax))}</b></span>
+        <span>${L().fl} <b>${r0(r.fl)} m</b></span>
       </div>
-      ${r.flags.length ? `<div class="flags">${r.flags.map(f => `<span class="flag ${f[0]}">${f[1]}</span>`).join("")}</div>` : ""}
+      ${r.flags.length ? `<div class="flags">${r.flags.map(f => `<span class="flag ${f[0]}">${L().flag[f[1]]}</span>`).join("")}</div>` : ""}
       <div class="links">
-        <a href="${esc(r.lifts)}" target="_blank" rel="noopener">Lift status</a>
-        <a href="${esc(av.url || "#")}" target="_blank" rel="noopener">Avalanche: ${esc(av.name || "n/a")}</a>
+        <a href="${esc(r.lifts)}" target="_blank" rel="noopener">${L().lifts}</a>
+        <a href="${esc(av.url || "#")}" target="_blank" rel="noopener">${L().avalanche}: ${esc(av.name || L().na)}</a>
       </div>
     </li>`;
   }).join("")}</ul>`;
@@ -298,6 +385,7 @@ const qEl = document.getElementById("q");
 qEl.addEventListener("input", () => { state.q = qEl.value; if (state.rows.length) render(); });
 qEl.addEventListener("keydown", e => { if (e.key === "Escape") { clearSearch(); render(); } });
 
+renderChrome();
 load();
 </script>
 </body>
