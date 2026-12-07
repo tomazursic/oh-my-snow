@@ -87,6 +87,7 @@ footer a{color:inherit}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .lang{flex:none;padding:4px 0 0}
 .lang button{padding:4px 10px;font-size:.8rem}
+.lang .share{margin-left:6px}
 </style>
 </head>
 <body>
@@ -126,7 +127,7 @@ const T = {
   sl: {
     locale: "sl-SI", title: "Snežna napoved", loading: "Nalagam napoved…",
     search: "Išči smučišče, regijo ali državo", searchLabel: "Iskanje smučišč",
-    navCountry: "Država", navRegion: "Regija", navView: "Prikaz",
+    navCountry: "Država", navRegion: "Regija", navView: "Prikaz", share: "🔗 Deli", copied: "✓ Kopirano", shareLabel: "Deli povezavo do tega pogleda",
     sub: (n, time) => `${n} ${plSl(n, ["smučišče", "smučišči", "smučišča", "smučišč"])}. Posodobljeno ${time}.`,
     notLoaded: "Napoved ni naložena.",
     error: m => `Napovedi ni bilo mogoče naložiti (${m}). Preverite povezavo in osvežite stran. Če ste datoteko odprli neposredno, mapo raje postrežite: <code>python -m http.server</code>.`,
@@ -151,7 +152,7 @@ const T = {
   en: {
     locale: "en-GB", title: "Snow check", loading: "Loading forecasts…",
     search: "Search resort, region or country", searchLabel: "Search resorts",
-    navCountry: "Country", navRegion: "Region", navView: "Show",
+    navCountry: "Country", navRegion: "Region", navView: "Show", share: "🔗 Share", copied: "✓ Copied", shareLabel: "Share a link to this view",
     sub: (n, time) => `${n} resort${n === 1 ? "" : "s"}. Updated ${time}.`,
     notLoaded: "Forecast not loaded.",
     error: m => `Couldn’t load the forecast (${m}). Check your connection and reload. If you opened the file directly, serve the folder instead: <code>python -m http.server</code>.`,
@@ -196,12 +197,57 @@ function renderChrome() {
   if (state.error) document.getElementById("out").innerHTML = `<p class="status">${L().error(esc(state.error))}</p>`;
   const el = document.getElementById("lang");
   el.innerHTML = Object.entries(LANGS).map(([k, label]) =>
-    `<button type="button" aria-pressed="${k === lang}" lang="${k}">${label}</button>`).join("");
-  el.querySelectorAll("button").forEach((b, i) => b.onclick = () => {
-    lang = Object.keys(LANGS)[i]; localStorage.setItem("lang", lang);
+    `<button type="button" aria-pressed="${k === lang}" lang="${k}" data-lang="${k}">${label}</button>`).join("")
+    + `<button type="button" class="share" aria-label="${L().shareLabel}">${L().share}</button>`;
+  el.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
+    lang = b.dataset.lang; localStorage.setItem("lang", lang);
     renderChrome(); if (state.rows.length) { renderFilters(); render(); }
   });
+  el.querySelector(".share").onclick = share;
 }
+
+// ---- Shareable links: the view lives in the URL hash, e.g. #c=IT&r=Dolomiti+Superski (Top 5 is the default). ----
+// c = country, r = region, v=all for "All · by snow", q = search, l=en for English.
+function writeUrl() {
+  if (!state.rows.length) return; // keep the incoming link until the list is ready
+  const p = new URLSearchParams();
+  if (state.top !== "All") p.set("c", state.top);
+  if (state.sub !== "All") p.set("r", state.sub);
+  if (!state.best) p.set("v", "all");
+  if (state.q.trim()) p.set("q", state.q.trim());
+  if (lang !== "sl") p.set("l", lang);
+  const h = p.toString();
+  if (h !== location.hash.slice(1)) history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
+  const where = state.sub !== "All" ? region(state.sub) : state.top !== "All" ? country(state.top) : "";
+  document.title = [state.best && !state.q.trim() ? `Top ${TOP_N}` : "", where, L().title].filter(Boolean).join(" · ");
+}
+// Read the hash. Language applies at once; country/region are checked against the resort list once it is loaded.
+function readUrl() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get("l") in LANGS) { lang = p.get("l"); localStorage.setItem("lang", lang); }
+  state.best = p.get("v") !== "all";
+  state.q = p.get("q") || ""; document.getElementById("q").value = state.q;
+  const c = (p.get("c") || "").toUpperCase(), r = p.get("r") || "";
+  const inC = state.rows.filter(x => x.country === c);
+  state.top = inC.length ? c : "All";
+  const reg = inC.find(x => norm(x.region) === norm(r));
+  state.sub = reg ? reg.region : "All";
+}
+async function share() {
+  writeUrl();
+  const url = location.href, btn = document.querySelector("#lang .share");
+  try {
+    if (navigator.share) return await navigator.share({ title: document.title, url });
+    await navigator.clipboard.writeText(url);
+  } catch (e) {
+    if (e.name === "AbortError") return; // user closed the share sheet
+    prompt(L().shareLabel, url); return;
+  }
+  btn.textContent = L().copied; setTimeout(() => btn.textContent = L().share, 2000);
+}
+window.addEventListener("hashchange", () => {
+  readUrl(); renderChrome(); if (state.rows.length) { renderFilters(); render(); }
+});
 
 async function load() {
   try {
@@ -231,6 +277,7 @@ async function load() {
     const [json, jsonBase] = await Promise.all([get(p), get(pb)]);
     state.rows = rs.map((r, i) => summarise(r, json[i], jsonBase[i]));
     state.updated = new Date();
+    readUrl();
     renderChrome(); renderFilters(); render();
   } catch (e) {
     state.error = e.message; renderChrome();
@@ -379,12 +426,14 @@ function render() {
       </div>
     </li>`;
   }).join("")}</ul>`;
+  writeUrl();
 }
 
 const qEl = document.getElementById("q");
 qEl.addEventListener("input", () => { state.q = qEl.value; if (state.rows.length) render(); });
 qEl.addEventListener("keydown", e => { if (e.key === "Escape") { clearSearch(); render(); } });
 
+readUrl();
 renderChrome();
 load();
 </script>
