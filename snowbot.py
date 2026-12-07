@@ -1,6 +1,6 @@
 """Morning snow digest to Telegram. Reads resorts.json, one Open-Meteo call for all resorts.
 
-Env: TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, optional DASHBOARD_URL, ONLY_ALERTS=1, DRY_RUN=1
+Env: TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, optional DASHBOARD_URL, ONLY_ALERTS=1, DRY_RUN=1, LANG_DIGEST=sl|en (default sl)
 """
 import html
 import json
@@ -11,6 +11,29 @@ import requests
 
 PAST_DAYS = 2   # index of "today" in daily arrays
 TOP_N = 8       # resorts listed besides flagged ones (Telegram limit is 4096 chars)
+
+TEXT = {
+    "sl": {
+        "title": "<b>Snežna napoved</b> (napoved na vrhovih, Open-Meteo)\n",
+        "snow": "Naslednjih 48 h {next} cm · zadnjih 48 h {past} cm · 7 dni {week} cm",
+        "weather": "Sunki {gust} km/h · {tmin}/{tmax} °C · zmrzovanje {fl} m",
+        "depth": "Snežna odeja (model) spodaj {base} · vrh {top} cm",
+        "lifts": "Žičnice", "avalanche": "Plazovi", "all": "Vsa smučišča ({n})",
+        "flags": {"powder": "PRIHAJA PRŠIČ", "fresh": "SVEŽ SNEG", "wind": "VETER LAHKO USTAVI ŽIČNICE",
+                  "warm": "ZMRZOVANJE NAD VRHOM"},
+    },
+    "en": {
+        "title": "<b>Snow check</b> (summit forecasts, Open-Meteo)\n",
+        "snow": "Next 48 h {next} cm · last 48 h {past} cm · 7 d {week} cm",
+        "weather": "Gusts {gust} km/h · {tmin}/{tmax} °C · FL {fl} m",
+        "depth": "Snow depth (model) base {base} · top {top} cm",
+        "lifts": "Lifts", "avalanche": "Avalanche", "all": "All {n} resorts",
+        "flags": {"powder": "POWDER COMING", "fresh": "FRESH SNOW", "wind": "WIND HOLD RISK",
+                  "warm": "FL ABOVE SUMMIT"},
+    },
+}
+LANG = os.environ.get("LANG_DIGEST", "sl") if os.environ.get("LANG_DIGEST", "sl") in TEXT else "sl"
+L = TEXT[LANG]
 
 cfg = json.loads(Path(__file__).with_name("resorts.json").read_text(encoding="utf-8"))
 resorts, th = cfg["resorts"], cfg["thresholds"]
@@ -53,10 +76,10 @@ for r, w, wb in zip(resorts, data, base_data):
                tmin=w["daily"]["temperature_2m_min"][t], tmax=w["daily"]["temperature_2m_max"][t],
                fl=max(fl_day) if fl_day else None,
                depth_top=depth_cm(w), depth_base=depth_cm(wb) if r.get("base") else None, flags=[])
-    if row["next48"] >= th["powder_cm_48h"]: row["flags"].append("POWDER COMING")
-    if row["past48"] >= th["powder_cm_48h"]: row["flags"].append("FRESH SNOW")
-    if (row["gust"] or 0) >= th["gust_kmh"]: row["flags"].append("WIND HOLD RISK")
-    if row["fl"] is not None and row["fl"] > row["summit"]: row["flags"].append("FL ABOVE SUMMIT")
+    if row["next48"] >= th["powder_cm_48h"]: row["flags"].append("powder")
+    if row["past48"] >= th["powder_cm_48h"]: row["flags"].append("fresh")
+    if (row["gust"] or 0) >= th["gust_kmh"]: row["flags"].append("wind")
+    if row["fl"] is not None and row["fl"] > row["summit"]: row["flags"].append("warm")
     rows.append(row)
 
 rows.sort(key=lambda x: (x["next48"], x["past48"]), reverse=True)
@@ -70,22 +93,23 @@ if os.environ.get("ONLY_ALERTS") == "1" and not flagged:
 
 
 def n(v):
-    return "–" if v is None else f"{v:.0f}"
+    return "–" if v is None else str(round(v))  # round() avoids "-0"
 
 
-lines = ["<b>Snow check</b> (summit forecasts, Open-Meteo)\n"]
+lines = [L["title"]]
 for x in shown:
-    flags = f"\n⚑ {', '.join(x['flags'])}" if x["flags"] else ""
+    flags = f"\n⚑ {', '.join(L['flags'][f] for f in x['flags'])}" if x["flags"] else ""
     lines.append(
         f"<b>{html.escape(x['name'])}</b> {str(x['base']) + '–' if x.get('base') else ''}{x['summit']} m\n"
-        f"Next 48 h {n(x['next48'])} cm · last 48 h {n(x['past48'])} cm · 7 d {n(x['week'])} cm\n"
-        f"Gusts {n(x['gust'])} km/h · {n(x['tmin'])}/{n(x['tmax'])} °C · FL {n(x['fl'])} m\n"
-        f"Snow depth (model) base {n(x['depth_base'])} · top {n(x['depth_top'])} cm"
-        f"{flags}\n<a href=\"{x['lifts']}\">Lifts</a> · "
-        f"<a href=\"{cfg['avalanche_services'][x['avalanche']]['url']}\">Avalanche</a>\n"
+        + L["snow"].format(next=n(x["next48"]), past=n(x["past48"]), week=n(x["week"])) + "\n"
+        + L["weather"].format(gust=n(x["gust"]), tmin=n(x["tmin"]), tmax=n(x["tmax"]), fl=n(x["fl"])) + "\n"
+        + L["depth"].format(base=n(x["depth_base"]), top=n(x["depth_top"]))
+        + f"{flags}\n<a href=\"{x['lifts']}\">{L['lifts']}</a> · "
+        f"<a href=\"{cfg['avalanche_services'][x['avalanche']]['url']}\">{L['avalanche']}</a>\n"
     )
-footer = (f"<a href=\"{os.environ['DASHBOARD_URL']}\">All {len(rows)} resorts</a>"
-          if os.environ.get("DASHBOARD_URL") else "")
+dash = os.environ.get("DASHBOARD_URL", "")
+footer = (f"<a href=\"{dash}{'#l=en' if LANG == 'en' else ''}\">{L['all'].format(n=len(rows))}</a>"
+          if dash else "")
 # Telegram allows 4096 chars; drop whole resort blocks rather than cutting HTML mid-tag
 while len("\n".join(lines + [footer])) > 3900 and len(lines) > 2:
     lines.pop()
