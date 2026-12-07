@@ -392,6 +392,9 @@ function render() {
   const q = norm(state.q.trim());
   const one = state.resort && state.rows.find(r => r.id === state.resort);
   const top = !one && !q && state.best;
+  // On a resort page the search box is empty, so clearing it can't drop the page; the list behind keeps its search.
+  const box = document.getElementById("q"), want = one ? "" : state.q;
+  if (box.value !== want) box.value = want;
   const scoped = state.rows
     .filter(r => state.top === "All" || (r.country === state.top && (state.sub === "All" || r.region === state.sub)));
   // Search matches country names and translated region names in both languages
