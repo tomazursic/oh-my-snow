@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snow check</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>❄</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9f0f5; --surface:#f8fbfd; --ink:#14202c; --muted:#566676; --line:#cfdae3;
+  --snow:#1c4fc4; --snow-soft:#d9e4fb; --bar:#8eaee8; --bar-past:#c3cfdc;
+  --wind:#8f5a00; --wind-soft:#f8e7c4; --warm:#a83a17; --warm-soft:#f6d9cd;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --text:Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0d151d; --surface:#152029; --ink:#e6edf4; --muted:#93a3b2; --line:#26343f;
+    --snow:#8db0ff; --snow-soft:#1b2d52; --bar:#4f73b8; --bar-past:#34424e;
+    --wind:#f2b84d; --wind-soft:#3a2b0e; --warm:#ff8f6b; --warm-soft:#3e1f15;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--text);
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.wrap{max-width:680px;margin:0 auto;padding:20px 16px 40px}
+h1{font:700 2.4rem/1 var(--display);margin:0;letter-spacing:.01em}
+.sub{color:var(--muted);margin:6px 0 16px;font-size:.95rem}
+.search{display:block;width:100%;font:16px var(--text);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:0 0 10px}
+.search:focus-visible{outline:2px solid var(--snow);outline-offset:1px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px}
+.filters button{flex:none;font:500 .9rem var(--text);color:var(--ink);background:transparent;
+  border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.subtabs{padding-top:0}
+.subtabs[hidden]{display:none}
+.subtabs button[aria-pressed="true"]{background:var(--snow);border-color:var(--snow);color:var(--surface)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--snow);outline-offset:2px}
+.status{color:var(--muted);padding:24px 0}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.resort{border-bottom:1px solid var(--line);padding:14px 2px 14px 12px;position:relative}
+.resort::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:2px;background:transparent}
+.resort.powder::before{background:var(--snow)}
+.resort.wind::before{background:var(--wind)}
+.resort.warm::before{background:var(--warm)}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.name{font-weight:600;font-size:1.08rem;margin:0}
+.rank{font:700 1.2rem/1 var(--display);color:var(--snow);margin-right:8px}
+.why{font-size:.85rem;color:var(--snow);font-weight:500;margin-top:2px}
+.intro{color:var(--muted);font-size:.9rem;margin:0 0 10px}
+.meta{color:var(--muted);font-size:.85rem}
+.stats{display:flex;gap:18px;flex:none}
+.big{text-align:right;flex:none}
+.big.depth b{color:var(--ink)}
+.big b i{font-style:normal;font-size:1.3rem;margin-right:3px;vertical-align:middle}
+.big b{display:block;font:700 2.7rem/.9 var(--display);color:var(--snow)}
+.big b small{font-size:1.1rem;margin-left:2px}
+.big span{font-size:.78rem;color:var(--muted)}
+.week{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;height:62px;margin:12px 0 4px}
+.day{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:.68rem;color:var(--muted);min-width:0}
+.day .v{font-size:.68rem;color:var(--ink);height:1em;line-height:1}
+.day i{display:block;width:100%;max-width:26px;background:var(--bar);border-radius:3px 3px 0 0;min-height:2px;margin:2px 0}
+.day.past i{background:var(--bar-past)}
+.day.today .d{color:var(--ink);font-weight:600}
+.wx{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin:6px 0 16px;padding-top:6px;border-top:1px dashed var(--line);text-align:center}
+.wx div{font-size:1.15rem;line-height:1.2;min-width:0}
+.wx small{display:block;font-size:.68rem;color:var(--muted)}
+.wx .past{opacity:.5}
+.facts{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:.92rem;margin-top:6px}
+.facts span b{font-weight:600}
+.flags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.flag{font-size:.8rem;font-weight:600;border-radius:4px;padding:2px 8px}
+.flag.powder{background:var(--snow-soft);color:var(--snow)}
+.flag.wind{background:var(--wind-soft);color:var(--wind)}
+.flag.warm{background:var(--warm-soft);color:var(--warm)}
+.links{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:.9rem}
+.links a{color:var(--snow);text-decoration:none;border-bottom:1px solid currentColor}
+footer{color:var(--muted);font-size:.8rem;margin-top:24px}
+footer a{color:inherit}
+@media (prefers-reduced-motion:no-preference){.day i{transition:height .3s ease}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Snow check</h1>
+    <p class="sub" id="sub">Loading forecasts…</p>
+  </header>
+  <input type="search" id="q" class="search" placeholder="Search resort, region or country" aria-label="Search resorts" autocomplete="off" enterkeyhint="search">
+  <nav class="filters" id="filters" aria-label="Country"></nav>
+  <nav class="filters subtabs" id="subtabs" aria-label="Region"></nav>
+  <nav class="filters subtabs" id="view" aria-label="Show"></nav>
+  <div id="out"><p class="status">Loading forecasts…</p></div>
+  <footer>
+    Forecast snow, wind and temperature are modelled at each resort’s summit by
+    <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0). They are forecasts, not measurements:
+    always confirm lifts and avalanche danger on the official links.
+  </footer>
+</div>
+<script>
+const API = "https://api.open-meteo.com/v1/forecast";
+const PAST_DAYS = 2;
+const TOP_N = 5;
+// top: "All" or country code. sub: "All" or region. best: show only the Top N by score.
+const state = { rows: [], top: "All", sub: "All", best: true, q: "", services: {}, th: {} };
+// Lowercase, no accents, no spaces: "molltaler" finds "Mölltaler", "sanpellegrino" finds "San Pellegrino"
+const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r0 = v => (v == null || isNaN(v)) ? "–" : Math.round(v);
+const dayName = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2);
+
+async function load() {
+  try {
+    const cfg = await (await fetch("resorts.json", { cache: "no-store" })).json();
+    state.services = cfg.avalanche_services; state.th = cfg.thresholds;
+    const rs = cfg.resorts;
+    const p = new URLSearchParams({
+      latitude: rs.map(r => r.lat).join(","),
+      longitude: rs.map(r => r.lon).join(","),
+      elevation: rs.map(r => r.summit).join(","),
+      daily: "snowfall_sum,wind_gusts_10m_max,temperature_2m_min,temperature_2m_max,weather_code",
+      hourly: "freezing_level_height", current: "snow_depth",
+      past_days: PAST_DAYS, forecast_days: 7, timezone: "Europe/Rome"
+    });
+    // Second call: modelled snow depth at the base (lowest skiable point)
+    const pb = new URLSearchParams({
+      latitude: p.get("latitude"), longitude: p.get("longitude"),
+      elevation: rs.map(r => r.base || r.summit).join(","),
+      current: "snow_depth", timezone: "Europe/Rome"
+    });
+    const get = async q => {
+      const res = await fetch(API + "?" + q);
+      if (!res.ok) throw new Error("Open-Meteo answered " + res.status);
+      const j = await res.json();
+      return Array.isArray(j) ? j : [j];
+    };
+    const [json, jsonBase] = await Promise.all([get(p), get(pb)]);
+    state.rows = rs.map((r, i) => summarise(r, json[i], jsonBase[i]));
+    document.getElementById("sub").textContent =
+      `${rs.length} resorts. Updated ${new Date().toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})}.`;
+    renderFilters(); render();
+  } catch (e) {
+    document.getElementById("sub").textContent = "Forecast not loaded.";
+    document.getElementById("out").innerHTML =
+      `<p class="status">Couldn’t load the forecast (${esc(e.message)}). Check your connection and reload. If you opened the file directly, serve the folder instead: <code>python -m http.server</code>.</p>`;
+  }
+}
+
+const depthCm = w => { const v = w && w.current && w.current.snow_depth; return v == null ? null : v * 100; };
+
+// WMO weather code -> [icon, label]
+const wx = c => c == null ? ["", "No data"]
+  : c === 0 ? ["☀️", "Clear"] : c <= 2 ? ["🌤️", "Partly cloudy"] : c === 3 ? ["☁️", "Overcast"]
+  : c <= 48 ? ["🌫️", "Fog"] : c <= 57 ? ["🌦️", "Drizzle"] : c <= 67 ? ["🌧️", "Rain"]
+  : c <= 77 ? ["🌨️", "Snow"] : c <= 82 ? ["🌦️", "Rain showers"] : c <= 86 ? ["🌨️", "Snow showers"]
+  : ["⛈️", "Thunderstorm"];
+
+function summarise(r, w, wb) {
+  const s = w.daily.snowfall_sum.map(v => v || 0);
+  const t = PAST_DAYS; // index of today
+  const fl = w.hourly.freezing_level_height.slice(t * 24 + 8, t * 24 + 17).filter(v => v != null);
+  const row = {
+    ...r,
+    past48: s[0] + s[1],
+    next48: s[t] + s[t + 1],
+    week: s.slice(t, t + 7).reduce((a, b) => a + b, 0),
+    days: s.slice(0, t + 7),
+    dates: w.daily.time.slice(0, t + 7),
+    codes: (w.daily.weather_code || []).slice(0, t + 7),
+    tmaxs: w.daily.temperature_2m_max.slice(0, t + 7),
+    gust: w.daily.wind_gusts_10m_max[t],
+    tmin: w.daily.temperature_2m_min[t],
+    tmax: w.daily.temperature_2m_max[t],
+    fl: fl.length ? Math.max(...fl) : null,
+    depthTop: depthCm(w),
+    depthBase: r.base ? depthCm(wb) : null
+  };
+  row.flags = [];
+  if (row.next48 >= state.th.powder_cm_48h) row.flags.push(["powder", "Powder coming"]);
+  if (row.past48 >= state.th.powder_cm_48h) row.flags.push(["powder", "Fresh snow"]);
+  if (row.gust >= state.th.gust_kmh) row.flags.push(["wind", "Wind hold risk"]);
+  if (row.fl != null && row.fl > row.summit) row.flags.push(["warm", "Freezing level above summit"]);
+  scoreRow(row);
+  return row;
+}
+
+// Ski score for today: fresh and coming snow, snow depth, sun, minus wind and warmth.
+function scoreRow(row) {
+  const t = PAST_DAYS, code = row.codes[t], depth = row.depthTop || 0, gust = row.gust || 0;
+  const sky = code == null ? 0 : code <= 2 ? 10 : code === 3 ? 3 : code <= 48 ? -5
+    : code <= 67 || (code >= 80 && code <= 82) || code >= 95 ? -15 : 0; // snow: neutral
+  const warm = row.fl != null && row.fl > row.summit;
+  row.score = row.past48 + 0.5 * row.next48 + 0.1 * Math.min(depth, 150) + sky
+    - 0.3 * Math.max(0, gust - 50) - (warm ? 15 : 0);
+  row.why = [];
+  if (row.past48 >= 5) row.why.push(`${r0(row.past48)} cm fresh`);
+  if (row.next48 >= 5) row.why.push(`${r0(row.next48)} cm coming`);
+  if (depth >= 5) row.why.push(`${r0(depth)} cm depth`);
+  if (code != null) row.why.push(wx(code)[1].toLowerCase() + " today");
+  if (gust >= state.th.gust_kmh) row.why.push(`windy ${r0(gust)} km/h`);
+  if (warm) row.why.push("warm");
+}
+
+const COUNTRY_NAMES = { IT: "Italy", AT: "Austria", SI: "Slovenia", FR: "France", CH: "Switzerland", DE: "Germany" };
+
+// Row 1: All + countries. Row 2: regions of the chosen country. Row 3: Top N or all resorts.
+function renderFilters() {
+  const tops = ["All", ...new Set(state.rows.map(r => r.country))];
+  const chip = (label, on, extra = "") => `<button type="button" aria-pressed="${on}"${extra}>${label}</button>`;
+  const el = document.getElementById("filters");
+  el.innerHTML = tops.map(g => g === "All" ? chip("All", g === state.top)
+    : chip(esc(g), g === state.top, ` title="${esc(COUNTRY_NAMES[g] || g)}"`)).join("");
+  el.querySelectorAll("button").forEach((b, i) => b.onclick = () => {
+    state.top = tops[i]; state.sub = "All"; clearSearch(); renderFilters(); render();
+  });
+
+  let subs = [];
+  if (state.top !== "All") {
+    const regions = [...new Set(state.rows.filter(r => r.country === state.top).map(r => r.region))];
+    if (regions.length > 1) subs = [["All", `All ${COUNTRY_NAMES[state.top] || state.top}`], ...regions.map(g => [g, g])];
+  }
+  const sub = document.getElementById("subtabs");
+  sub.hidden = !subs.length;
+  sub.innerHTML = subs.map(([id, label]) => chip(esc(label), id === state.sub)).join("");
+  sub.querySelectorAll("button").forEach((b, i) => b.onclick = () => { state.sub = subs[i][0]; clearSearch(); renderFilters(); render(); });
+
+  const views = [[true, `★ Top ${TOP_N} today`], [false, "All · by snow"]];
+  const view = document.getElementById("view");
+  view.innerHTML = views.map(([v, label]) => chip(label, v === state.best)).join("");
+  view.querySelectorAll("button").forEach((b, i) => b.onclick = () => { state.best = views[i][0]; clearSearch(); renderFilters(); render(); });
+}
+
+function clearSearch() { state.q = ""; document.getElementById("q").value = ""; }
+
+function render() {
+  const q = norm(state.q.trim());
+  const top = !q && state.best;
+  const scoped = state.rows
+    .filter(r => state.top === "All" || (r.country === state.top && (state.sub === "All" || r.region === state.sub)));
+  const rows = q
+    ? state.rows.filter(state.rows.some(r => norm(r.country) === q) ? r => norm(r.country) === q // exact country code, e.g. "at"
+      : r => [r.name, r.aka || "", r.region, COUNTRY_NAMES[r.country] || ""].some(f => norm(f).includes(q)))
+      .sort((a, b) => b.next48 - a.next48 || b.past48 - a.past48)
+    : top
+    ? [...scoped].sort((a, b) => b.score - a.score).slice(0, TOP_N)
+    : scoped.sort((a, b) => b.next48 - a.next48 || b.past48 - a.past48);
+  const where = state.sub !== "All" ? state.sub : state.top !== "All" ? COUNTRY_NAMES[state.top] || state.top : "";
+  const max = Math.max(5, ...rows.flatMap(r => r.days));
+  const intro = q
+    ? `<p class="intro">${rows.length ? `${rows.length} resort${rows.length > 1 ? "s" : ""} found` : "No resort found"} for “${esc(state.q.trim())}”.</p>`
+    : top ? `<p class="intro">Best ${Math.min(TOP_N, rows.length)} for skiing today${where ? ` in ${esc(where)}` : ""}, ranked by fresh and coming snow, snow depth and sun. Wind and warmth count against.</p>` : "";
+  document.getElementById("out").innerHTML = `${intro}<ul class="list">${rows.map((r, idx) => {
+    const av = state.services[r.avalanche] || {};
+    const cls = r.flags.length ? r.flags[0][0] : "";
+    const bars = r.days.map((v, i) => {
+      const kind = i < PAST_DAYS ? "past" : (i === PAST_DAYS ? "today" : "");
+      return `<div class="day ${kind}"><span class="v">${v >= 1 ? Math.round(v) : ""}</span><i style="height:${Math.round(v / max * 40)}px"></i><span class="d">${i === PAST_DAYS ? "Today" : dayName(r.dates[i])}</span></div>`;
+    }).join("");
+    return `<li class="resort ${cls}">
+      <div class="head">
+        <div><h2 class="name">${top ? `<span class="rank">#${idx + 1}</span>` : ""}${esc(r.name)}</h2>
+          ${top && r.why.length ? `<div class="why">${esc(r.why.join(" · "))}</div>` : ""}
+          <div class="meta">${esc(r.region)}, ${esc(r.country)}. ${r.base ? `Base ${r.base} m · ` : ""}Summit ${r.summit} m${r.base ? ` (${r.summit - r.base} m vertical)` : ""}</div></div>
+        <div class="stats">
+          <div class="big depth" title="Modelled natural snow depth (no snowmaking)"><b><i aria-hidden="true">⛰</i>${r0(r.depthTop)}<small>cm</small></b><span>depth · base ${r0(r.depthBase)}</span></div>
+          <div class="big"><b>${r0(r.next48)}<small>cm</small></b><span>next 48 h</span></div>
+        </div>
+      </div>
+      <div class="week" aria-label="Snowfall in cm: 2 past days, today and 6 days ahead">${bars}</div>
+      <div class="wx" aria-label="Daily weather at the summit, with max temperature">${r.days.map((_, i) => {
+        const [icon, label] = wx(r.codes[i]);
+        return `<div class="${i < PAST_DAYS ? "past" : ""}" title="${label}"><span role="img" aria-label="${label}">${icon}</span><small>${r0(r.tmaxs[i])}°</small></div>`;
+      }).join("")}</div>
+      <div class="facts">
+        <span>Last 48 h <b>${r0(r.past48)} cm</b></span>
+        <span>7 days <b>${r0(r.week)} cm</b></span>
+        <span>Gusts <b>${r0(r.gust)} km/h</b></span>
+        <span>Summit <b>${r0(r.tmin)} to ${r0(r.tmax)} °C</b></span>
+        <span>Freezing level <b>${r0(r.fl)} m</b></span>
+      </div>
+      ${r.flags.length ? `<div class="flags">${r.flags.map(f => `<span class="flag ${f[0]}">${f[1]}</span>`).join("")}</div>` : ""}
+      <div class="links">
+        <a href="${esc(r.lifts)}" target="_blank" rel="noopener">Lift status</a>
+        <a href="${esc(av.url || "#")}" target="_blank" rel="noopener">Avalanche: ${esc(av.name || "n/a")}</a>
+      </div>
+    </li>`;
+  }).join("")}</ul>`;
+}
+
+const qEl = document.getElementById("q");
+qEl.addEventListener("input", () => { state.q = qEl.value; if (state.rows.length) render(); });
+qEl.addEventListener("keydown", e => { if (e.key === "Escape") { clearSearch(); render(); } });
+
+load();
+</script>
+</body>
+</html>

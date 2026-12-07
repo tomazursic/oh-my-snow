@@ -1,0 +1,74 @@
+{
+  "_note": "Single source of truth. Add a resort = add one object. lat/lon/base/summit are approximate; base = lowest skiable point (display only); summit (m) is used to correct temperature and snow to the top of the ski area.",
+  "thresholds": {
+    "powder_cm_48h": 15,
+    "gust_kmh": 80
+  },
+  "avalanche_services": {
+    "euregio": { "name": "Euregio (Tyrol, South Tyrol, Trentino, Carinthia)", "url": "https://avalanche.report" },
+    "veneto":  { "name": "ARPAV Veneto via EAWS map", "url": "https://www.avalanches.org" },
+    "arso":    { "name": "ARSO Slovenia", "url": "https://meteo.arso.gov.si" },
+    "france":  { "name": "Météo-France BERA", "url": "https://meteofrance.com/meteo-montagne" },
+    "aosta":   { "name": "Aosta Valley via EAWS map", "url": "https://www.avalanches.org" },
+    "piemonte": { "name": "ARPA Piemonte via EAWS map", "url": "https://www.avalanches.org" }
+  },
+  "resorts": [
+    { "id": "cortina",      "name": "Cortina d'Ampezzo",          "region": "Dolomiti Superski", "country": "IT", "lat": 46.535, "lon": 12.105, "base": 1224, "summit": 2800, "avalanche": "veneto",  "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "kronplatz",    "name": "Kronplatz / Plan de Corones", "region": "Dolomiti Superski", "country": "IT", "lat": 46.738, "lon": 11.957, "base": 950, "summit": 2275, "avalanche": "euregio", "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "altabadia",    "name": "Alta Badia",                 "region": "Dolomiti Superski", "country": "IT", "lat": 46.580, "lon": 11.900, "base": 1324, "summit": 2550, "avalanche": "euregio", "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "valgardena",   "name": "Val Gardena / Seiser Alm",   "region": "Dolomiti Superski", "country": "IT", "lat": 46.600, "lon": 11.725, "base": 1236, "summit": 2518, "avalanche": "euregio", "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "valdifassa",   "name": "Val di Fassa / Carezza", "aka": "Canazei Campitello Pozza Vigo Belvedere Col Rodella Ciampac Buffaure","region": "Dolomiti Superski", "country": "IT", "lat": 46.470, "lon": 11.790, "base": 1320, "summit": 2950, "avalanche": "euregio", "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "arabba",       "name": "Arabba / Marmolada",         "region": "Dolomiti Superski", "country": "IT", "lat": 46.440, "lon": 11.860, "base": 1450, "summit": 3265, "avalanche": "veneto",  "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "3zinnen",      "name": "3 Zinnen Dolomites",         "region": "Dolomiti Superski", "country": "IT", "lat": 46.680, "lon": 12.350, "base": 1175, "summit": 2200, "avalanche": "euregio", "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "fiemme",       "name": "Val di Fiemme / Obereggen",  "region": "Dolomiti Superski", "country": "IT", "lat": 46.385, "lon": 11.530, "base": 1000, "summit": 2500, "avalanche": "euregio", "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "sanmartino",   "name": "San Martino / Passo Rolle",  "region": "Dolomiti Superski", "country": "IT", "lat": 46.270, "lon": 11.810, "base": 1450, "summit": 2357, "avalanche": "euregio", "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "plose",        "name": "Bressanone Plose",           "region": "Dolomiti Superski", "country": "IT", "lat": 46.700, "lon": 11.730, "base": 1067, "summit": 2500, "avalanche": "euregio", "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "lusia",        "name": "Tre Valli: Lusia / San Pellegrino / Falcade", "aka": "Moena Passo San Pellegrino Falcade Bellamonte","region": "Dolomiti Superski", "country": "IT", "lat": 46.380, "lon": 11.780, "base": 1200, "summit": 2513, "avalanche": "euregio", "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+    { "id": "civetta",      "name": "Civetta",                    "region": "Dolomiti Superski", "country": "IT", "lat": 46.400, "lon": 12.030, "base": 1000, "summit": 2100, "avalanche": "veneto",  "lifts": "https://www.dolomitisuperski.com/en/live-info" },
+
+    { "id": "campiglio",    "name": "Madonna di Campiglio",       "region": "Skirama", "country": "IT", "lat": 46.205, "lon": 10.870, "base": 1550, "summit": 2504, "avalanche": "euregio", "lifts": "https://www.visittrentino.info/en/trentino-weather/snow-report-alpine-skiing" },
+    { "id": "pinzolo",      "name": "Pinzolo",                    "region": "Skirama", "country": "IT", "lat": 46.160, "lon": 10.770, "base": 800, "summit": 2100, "avalanche": "euregio", "lifts": "https://www.visittrentino.info/en/trentino-weather/snow-report-alpine-skiing" },
+    { "id": "folgarida",    "name": "Folgarida-Marilleva",        "region": "Skirama", "country": "IT", "lat": 46.290, "lon": 10.840, "base": 900, "summit": 2180, "avalanche": "euregio", "lifts": "https://www.visittrentino.info/en/trentino-weather/snow-report-alpine-skiing" },
+    { "id": "pejo",         "name": "Pejo 3000",                  "region": "Skirama", "country": "IT", "lat": 46.370, "lon": 10.660, "base": 1400, "summit": 2800, "avalanche": "euregio", "lifts": "https://www.visittrentino.info/en/trentino-weather/snow-report-alpine-skiing" },
+    { "id": "tonale",       "name": "Passo Tonale",               "region": "Skirama", "country": "IT", "lat": 46.260, "lon": 10.580, "base": 1121, "summit": 3000, "avalanche": "euregio", "lifts": "https://www.visittrentino.info/en/trentino-weather/snow-report-alpine-skiing" },
+    { "id": "paganella",    "name": "Paganella",                  "region": "Skirama", "country": "IT", "lat": 46.155, "lon": 11.020, "base": 1040, "summit": 2125, "avalanche": "euregio", "lifts": "https://www.visittrentino.info/en/trentino-weather/snow-report-alpine-skiing" },
+    { "id": "bondone",      "name": "Monte Bondone",              "region": "Skirama", "country": "IT", "lat": 46.030, "lon": 11.040, "base": 1300, "summit": 2090, "avalanche": "euregio", "lifts": "https://www.visittrentino.info/en/trentino-weather/snow-report-alpine-skiing" },
+    { "id": "folgaria",     "name": "Alpe Cimbra Folgaria",       "region": "Skirama", "country": "IT", "lat": 45.920, "lon": 11.170, "base": 1165, "summit": 2000, "avalanche": "euregio", "lifts": "https://www.visittrentino.info/en/trentino-weather/snow-report-alpine-skiing" },
+
+    { "id": "kranjskagora", "name": "Kranjska Gora",              "region": "Slovenia", "country": "SI", "lat": 46.480, "lon": 13.780, "base": 810, "summit": 1570, "avalanche": "arso", "lifts": "https://www.kranjska-gora.si" },
+    { "id": "vogel",        "name": "Vogel",                      "region": "Slovenia", "country": "SI", "lat": 46.260, "lon": 13.840, "base": 1535, "summit": 1800, "avalanche": "arso", "lifts": "https://www.vogel.si" },
+    { "id": "krvavec",      "name": "Krvavec",                    "region": "Slovenia", "country": "SI", "lat": 46.300, "lon": 14.530, "base": 1450, "summit": 1971, "avalanche": "arso", "lifts": "https://www.rtc-krvavec.si" },
+
+    { "id": "dreilaendereck","name": "Dreiländereck Arnoldstein", "region": "Austria", "country": "AT", "lat": 46.550, "lon": 13.710, "base": 600, "summit": 1500, "avalanche": "euregio", "lifts": "https://www.dreilaendereck.at" },
+    { "id": "nassfeld",     "name": "Nassfeld",                   "region": "Austria", "country": "AT", "lat": 46.560, "lon": 13.280, "base": 610, "summit": 2020, "avalanche": "euregio", "lifts": "https://www.nassfeld.at" },
+    { "id": "gerlitzen",    "name": "Gerlitzen",                  "region": "Austria", "country": "AT", "lat": 46.690, "lon": 13.920, "base": 1000, "summit": 1911, "avalanche": "euregio", "lifts": "https://www.gerlitzen.com" },
+    { "id": "goldeck",      "name": "Goldeck",                    "region": "Austria", "country": "AT", "lat": 46.760, "lon": 13.430, "base": 1000, "summit": 2050, "avalanche": "euregio", "lifts": "https://www.goldeck-bergbahnen.at" },
+    { "id": "bkk",          "name": "Bad Kleinkirchheim",         "region": "Austria", "country": "AT", "lat": 46.820, "lon": 13.800, "base": 1100, "summit": 2055, "avalanche": "euregio", "lifts": "https://www.badkleinkirchheim.com" },
+    { "id": "petzen",       "name": "Petzen",                     "region": "Austria", "country": "AT", "lat": 46.510, "lon": 14.770, "base": 610, "summit": 1700, "avalanche": "euregio", "lifts": "https://www.petzen.at" },
+    { "id": "turrach",      "name": "Turracher Höhe",             "region": "Austria", "country": "AT", "lat": 46.910, "lon": 13.880, "base": 1763, "summit": 2205, "avalanche": "euregio", "lifts": "https://www.turracherhoehe.at" },
+    { "id": "katschberg",   "name": "Katschberg",                 "region": "Austria", "country": "AT", "lat": 47.060, "lon": 13.620, "base": 1066, "summit": 2220, "avalanche": "euregio", "lifts": "https://www.katschberg.at" },
+    { "id": "lienz",        "name": "Lienz Zettersfeld / Hochstein","region": "Austria", "country": "AT", "lat": 46.830, "lon": 12.770, "base": 730, "summit": 2278, "avalanche": "euregio", "lifts": "https://www.lienzer-bergbahnen.at" },
+    { "id": "moelltal",     "name": "Mölltaler Gletscher",        "region": "Austria", "country": "AT", "lat": 46.990, "lon": 13.160, "base": 2200, "summit": 3122, "avalanche": "euregio", "lifts": "https://www.gletscher.co.at" },
+
+    { "id": "cervinia",     "name": "Cervinia / Matterhorn Ski Paradise", "region": "Aosta Valley", "country": "IT", "lat": 45.935, "lon": 7.630, "base": 2050, "summit": 3480, "avalanche": "aosta", "lifts": "https://www.cervinia.it" },
+    { "id": "valtournenche","name": "Valtournenche",              "region": "Aosta Valley", "country": "IT", "lat": 45.876, "lon": 7.624, "base": 1524, "summit": 3100, "avalanche": "aosta", "lifts": "https://www.cervinia.it" },
+
+    { "id": "sestriere", "name": "Sestriere", "region": "Via Lattea", "country": "IT", "lat": 44.958, "lon": 6.879, "base": 2035, "summit": 2823, "avalanche": "piemonte", "lifts": "https://www.vialattea.it" },
+    { "id": "sauzedoulx", "name": "Sauze d'Oulx", "region": "Via Lattea", "country": "IT", "lat": 45.027, "lon": 6.860, "base": 1350, "summit": 2507, "avalanche": "piemonte", "lifts": "https://www.vialattea.it" },
+    { "id": "alpedhuez", "name": "Alpe d'Huez", "region": "Isère", "country": "FR", "lat": 45.090, "lon": 6.070, "base": 1135, "summit": 3330, "avalanche": "france", "lifts": "https://www.alpedhuez.com" },
+    { "id": "les2alpes", "name": "Les 2 Alpes", "region": "Isère", "country": "FR", "lat": 45.010, "lon": 6.120, "base": 1300, "summit": 3600, "avalanche": "france", "lifts": "https://www.les2alpes.com" },
+    { "id": "lagrave", "name": "La Grave", "region": "Hautes-Alpes", "country": "FR", "lat": 45.040, "lon": 6.310, "base": 1450, "summit": 3550, "avalanche": "france", "lifts": "https://www.la-grave.com" },
+    { "id": "serrechevalier", "name": "Serre Chevalier", "region": "Hautes-Alpes", "country": "FR", "lat": 44.940, "lon": 6.560, "base": 1200, "summit": 2800, "avalanche": "france", "lifts": "https://www.serre-chevalier.com" },
+    { "id": "montgenevre", "name": "Montgenèvre", "region": "Hautes-Alpes", "country": "FR", "lat": 44.930, "lon": 6.720, "base": 1860, "summit": 2700, "avalanche": "france", "lifts": "https://www.montgenevre.com" },
+    { "id": "vars", "name": "Vars / Risoul (Forêt Blanche)", "region": "Hautes-Alpes", "country": "FR", "lat": 44.580, "lon": 6.680, "base": 1650, "summit": 2750, "avalanche": "france", "lifts": "https://www.vars.com" },
+    { "id": "valdisere", "name": "Val d'Isère", "region": "Savoie", "country": "FR", "lat": 45.450, "lon": 6.980, "base": 1785, "summit": 3456, "avalanche": "france", "lifts": "https://www.valdisere.com" },
+    { "id": "tignes", "name": "Tignes", "region": "Savoie", "country": "FR", "lat": 45.470, "lon": 6.910, "base": 1550, "summit": 3456, "avalanche": "france", "lifts": "https://www.tignes.net" },
+    { "id": "valthorens", "name": "Val Thorens", "region": "Savoie", "country": "FR", "lat": 45.300, "lon": 6.580, "base": 1800, "summit": 3230, "avalanche": "france", "lifts": "https://www.valthorens.com" },
+    { "id": "meribel", "name": "Méribel", "region": "Savoie", "country": "FR", "lat": 45.390, "lon": 6.570, "base": 1400, "summit": 2952, "avalanche": "france", "lifts": "https://www.meribel.net" },
+    { "id": "courchevel", "name": "Courchevel", "region": "Savoie", "country": "FR", "lat": 45.415, "lon": 6.635, "base": 1260, "summit": 2738, "avalanche": "france", "lifts": "https://www.courchevel.com" },
+    { "id": "laplagne", "name": "La Plagne", "region": "Savoie", "country": "FR", "lat": 45.510, "lon": 6.680, "base": 1250, "summit": 3250, "avalanche": "france", "lifts": "https://www.la-plagne.com" },
+    { "id": "lesarcs", "name": "Les Arcs", "region": "Savoie", "country": "FR", "lat": 45.570, "lon": 6.800, "base": 1200, "summit": 3226, "avalanche": "france", "lifts": "https://www.lesarcs.com" },
+    { "id": "chamonix", "name": "Chamonix", "region": "Haute-Savoie", "country": "FR", "lat": 45.920, "lon": 6.870, "base": 1035, "summit": 3275, "avalanche": "france", "lifts": "https://www.chamonix.com" },
+    { "id": "avoriaz", "name": "Avoriaz / Portes du Soleil", "region": "Haute-Savoie", "country": "FR", "lat": 46.190, "lon": 6.770, "base": 1000, "summit": 2466, "avalanche": "france", "lifts": "https://www.avoriaz.com" }
+  ]
+}
