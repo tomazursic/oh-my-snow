@@ -51,6 +51,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--snow);outline-offse
 .resort.warm::before{background:var(--warm)}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .name{font-weight:600;font-size:1.08rem;margin:0}
+.name a{color:inherit;text-decoration:none}
+.name a:hover{text-decoration:underline}
+.back{font:500 .9rem var(--text);color:var(--snow);background:none;border:0;padding:4px 0;cursor:pointer}
 .rank{font:700 1.2rem/1 var(--display);color:var(--snow);margin-right:8px}
 .why{font-size:.85rem;color:var(--snow);font-weight:500;margin-top:2px}
 .intro{color:var(--muted);font-size:.9rem;margin:0 0 10px}
@@ -111,7 +114,7 @@ const API = "https://api.open-meteo.com/v1/forecast";
 const PAST_DAYS = 2;
 const TOP_N = 5;
 // top: "All" or country code. sub: "All" or region. best: show only the Top N by score.
-const state = { rows: [], top: "All", sub: "All", best: true, q: "", services: {}, th: {}, updated: null, error: null };
+const state = { rows: [], top: "All", sub: "All", best: true, q: "", resort: null, fromList: false, services: {}, th: {}, updated: null, error: null };
 // Lowercase, no accents, no spaces: "molltaler" finds "Mölltaler", "sanpellegrino" finds "San Pellegrino"
 const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -127,7 +130,7 @@ const T = {
   sl: {
     locale: "sl-SI", title: "Snežna napoved", loading: "Nalagam napoved…",
     search: "Išči smučišče, regijo ali državo", searchLabel: "Iskanje smučišč",
-    navCountry: "Država", navRegion: "Regija", navView: "Prikaz", share: "🔗 Deli", copied: "✓ Kopirano", shareLabel: "Deli povezavo do tega pogleda",
+    navCountry: "Država", navRegion: "Regija", navView: "Prikaz", back: "← Nazaj na seznam", share: "🔗 Deli", copied: "✓ Kopirano", shareLabel: "Deli povezavo do tega pogleda",
     sub: (n, time) => `${n} ${plSl(n, ["smučišče", "smučišči", "smučišča", "smučišč"])}. Posodobljeno ${time}.`,
     notLoaded: "Napoved ni naložena.",
     error: m => `Napovedi ni bilo mogoče naložiti (${m}). Preverite povezavo in osvežite stran. Če ste datoteko odprli neposredno, mapo raje postrežite: <code>python -m http.server</code>.`,
@@ -152,7 +155,7 @@ const T = {
   en: {
     locale: "en-GB", title: "Snow check", loading: "Loading forecasts…",
     search: "Search resort, region or country", searchLabel: "Search resorts",
-    navCountry: "Country", navRegion: "Region", navView: "Show", share: "🔗 Share", copied: "✓ Copied", shareLabel: "Share a link to this view",
+    navCountry: "Country", navRegion: "Region", navView: "Show", back: "← Back to list", share: "🔗 Share", copied: "✓ Copied", shareLabel: "Share a link to this view",
     sub: (n, time) => `${n} resort${n === 1 ? "" : "s"}. Updated ${time}.`,
     notLoaded: "Forecast not loaded.",
     error: m => `Couldn’t load the forecast (${m}). Check your connection and reload. If you opened the file directly, serve the folder instead: <code>python -m http.server</code>.`,
@@ -211,6 +214,14 @@ function renderChrome() {
 function writeUrl() {
   if (!state.rows.length) return; // keep the incoming link until the list is ready
   const p = new URLSearchParams();
+  const one = state.resort && state.rows.find(r => r.id === state.resort);
+  if (one) {  // single resort page, e.g. #s=altabadia
+    p.set("s", one.id);
+    if (lang !== "sl") p.set("l", lang);
+    if (p.toString() !== location.hash.slice(1)) history.replaceState(null, "", "#" + p);
+    document.title = `${one.name} · ${L().title}`;
+    return;
+  }
   if (state.top !== "All") p.set("c", state.top);
   if (state.sub !== "All") p.set("r", state.sub);
   if (!state.best) p.set("v", "all");
@@ -225,6 +236,10 @@ function writeUrl() {
 function readUrl() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (p.get("l") in LANGS) { lang = p.get("l"); localStorage.setItem("lang", lang); }
+  // s = one resort. Before the list loads, keep the id; afterwards drop it if unknown.
+  const id = p.get("s");
+  state.resort = id && (!state.rows.length || state.rows.some(r => r.id === id)) ? id : null;
+  if (state.resort) return; // the list view behind it stays as it was
   state.best = p.get("v") !== "all";
   state.q = p.get("q") || ""; document.getElementById("q").value = state.q;
   const c = (p.get("c") || "").toUpperCase(), r = p.get("r") || "";
@@ -247,6 +262,7 @@ async function share() {
 }
 window.addEventListener("hashchange", () => {
   readUrl(); renderChrome(); if (state.rows.length) { renderFilters(); render(); }
+  if (state.resort) window.scrollTo(0, 0);
 });
 
 async function load() {
@@ -370,16 +386,17 @@ function renderFilters() {
   view.querySelectorAll("button").forEach((b, i) => b.onclick = () => { state.best = views[i][0]; clearSearch(); renderFilters(); render(); });
 }
 
-function clearSearch() { state.q = ""; document.getElementById("q").value = ""; }
+function clearSearch() { state.q = ""; state.resort = null; document.getElementById("q").value = ""; }
 
 function render() {
   const q = norm(state.q.trim());
-  const top = !q && state.best;
+  const one = state.resort && state.rows.find(r => r.id === state.resort);
+  const top = !one && !q && state.best;
   const scoped = state.rows
     .filter(r => state.top === "All" || (r.country === state.top && (state.sub === "All" || r.region === state.sub)));
   // Search matches country names and translated region names in both languages
   const names = r => [r.name, r.aka || "", r.region, T.sl.regions[r.region] || "", T.en.countries[r.country] || "", T.sl.countries[r.country] || ""];
-  const rows = q
+  const rows = one ? [one] : q
     ? state.rows.filter(state.rows.some(r => norm(r.country) === q) ? r => norm(r.country) === q // exact country code, e.g. "at"
       : r => names(r).some(f => norm(f).includes(q)))
       .sort((a, b) => b.next48 - a.next48 || b.past48 - a.past48)
@@ -388,7 +405,8 @@ function render() {
     : scoped.sort((a, b) => b.next48 - a.next48 || b.past48 - a.past48);
   const where = state.sub !== "All" ? region(state.sub) : state.top !== "All" ? country(state.top) : "";
   const max = Math.max(5, ...rows.flatMap(r => r.days));
-  const intro = q ? `<p class="intro">${L().found(rows.length, esc(state.q.trim()))}</p>`
+  const intro = one ? `<p class="intro"><button type="button" class="back">${L().back}</button></p>`
+    : q ? `<p class="intro">${L().found(rows.length, esc(state.q.trim()))}</p>`
     : top ? `<p class="intro">${L().introTop(Math.min(TOP_N, rows.length), esc(where))}</p>` : "";
   document.getElementById("out").innerHTML = `${intro}<ul class="list">${rows.map((r, idx) => {
     const av = state.services[r.avalanche] || {};
@@ -399,7 +417,7 @@ function render() {
     }).join("");
     return `<li class="resort ${cls}">
       <div class="head">
-        <div><h2 class="name">${top ? `<span class="rank">#${idx + 1}</span>` : ""}${esc(r.name)}</h2>
+        <div><h2 class="name">${top ? `<span class="rank">#${idx + 1}</span>` : ""}${one ? esc(r.name) : `<a class="nlink" href="#s=${esc(r.id)}${lang !== "sl" ? "&l=" + lang : ""}">${esc(r.name)}</a>`}</h2>
           ${top && r.why.length ? `<div class="why">${esc(whyText(r))}</div>` : ""}
           <div class="meta">${esc(region(r.region))}, ${esc(r.country)}. ${r.base ? `${L().base} ${r.base} m · ` : ""}${L().summit} ${r.summit} m${r.base ? ` (${L().vertical(r.summit - r.base)})` : ""}</div></div>
         <div class="stats">
@@ -426,11 +444,18 @@ function render() {
       </div>
     </li>`;
   }).join("")}</ul>`;
+  document.querySelectorAll("#out .nlink").forEach(a => a.onclick = () => { state.fromList = true; });
+  const back = document.querySelector("#out .back");
+  if (back) back.onclick = () => {
+    // Came from the list on this page: browser back restores it. Opened from a link: show the default list.
+    if (state.fromList) { state.fromList = false; history.back(); }
+    else { state.resort = null; renderFilters(); render(); }
+  };
   writeUrl();
 }
 
 const qEl = document.getElementById("q");
-qEl.addEventListener("input", () => { state.q = qEl.value; if (state.rows.length) render(); });
+qEl.addEventListener("input", () => { state.q = qEl.value; state.resort = null; if (state.rows.length) render(); });
 qEl.addEventListener("keydown", e => { if (e.key === "Escape") { clearSearch(); render(); } });
 
 readUrl();
