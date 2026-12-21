@@ -65,12 +65,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--snow);outline-offse
 .big b{display:block;font:700 2.7rem/.9 var(--display);color:var(--snow)}
 .big b small{font-size:1.1rem;margin-left:2px}
 .big span{font-size:.78rem;color:var(--muted)}
-.week{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;height:62px;margin:12px 0 4px}
+.week{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;height:74px;margin:12px 0 4px}
 .day{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:.68rem;color:var(--muted);min-width:0}
 .day .v{font-size:.68rem;color:var(--ink);height:1em;line-height:1}
 .day i{display:block;width:100%;max-width:26px;background:var(--bar);border-radius:3px 3px 0 0;min-height:2px;margin:2px 0}
 .day.past i{background:var(--bar-past)}
 .day.today .d{color:var(--ink);font-weight:600}
+.day .d{line-height:1.15;text-align:center;white-space:nowrap}
+.day .d small{display:block;font-size:.62rem;opacity:.85}
 .wx{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin:6px 0 16px;padding-top:6px;border-top:1px dashed var(--line);text-align:center}
 .wx div{font-size:1.15rem;line-height:1.2;min-width:0}
 .wx small{display:block;font-size:.68rem;color:var(--muted)}
@@ -182,6 +184,7 @@ const L = () => T[lang];
 const country = c => L().countries[c] || c;
 const region = g => L().regions[g] || g;
 const dayName = iso => new Date(iso + "T12:00:00").toLocaleDateString(L().locale, { weekday: "short" }).slice(0, 2);
+const dayDate = iso => { const [, m, d] = iso.split("-"); return `${+d}.${+m}.`; };
 
 // Static texts, language buttons, subtitle and error. Called on load and on language switch.
 function renderChrome() {
@@ -416,7 +419,7 @@ function render() {
     const cls = r.flags.length ? r.flags[0][0] : "";
     const bars = r.days.map((v, i) => {
       const kind = i < PAST_DAYS ? "past" : (i === PAST_DAYS ? "today" : "");
-      return `<div class="day ${kind}"><span class="v">${v >= 1 ? Math.round(v) : ""}</span><i style="height:${Math.round(v / max * 40)}px"></i><span class="d">${i === PAST_DAYS ? L().today : dayName(r.dates[i])}</span></div>`;
+      return `<div class="day ${kind}"><span class="v">${v >= 1 ? Math.round(v) : ""}</span><i style="height:${Math.round(v / max * 40)}px"></i><span class="d">${i === PAST_DAYS ? L().today : dayName(r.dates[i])}<small>${dayDate(r.dates[i])}</small></span></div>`;
     }).join("");
     return `<li class="resort ${cls}">
       <div class="head">
