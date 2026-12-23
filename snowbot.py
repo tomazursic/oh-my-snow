@@ -3,6 +3,7 @@
 Env: TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, optional DASHBOARD_URL, ONLY_ALERTS=1, DRY_RUN=1, LANG_DIGEST=sl|en (default sl)
 """
 import html
+from datetime import date
 import json
 import os
 from pathlib import Path
@@ -14,8 +15,9 @@ TOP_N = 8       # resorts listed besides flagged ones (Telegram limit is 4096 ch
 
 TEXT = {
     "sl": {
-        "title": "<b>Snežna napoved</b> (napoved na vrhovih, Open-Meteo)\n",
-        "snow": "Naslednjih 48 h {next} cm · zadnjih 48 h {past} cm · 7 dni {week} cm",
+        "title": "<b>Snežna napoved</b> · {date}\n(napoved na vrhovih, Open-Meteo)\n",
+        "days": ["pon", "tor", "sre", "čet", "pet", "sob", "ned"],
+        "snow": "Naslednjih 48 h {next} cm · zadnjih 48 h {past} cm · 7 dni (do {end}) {week} cm",
         "weather": "Sunki {gust} km/h · {tmin}/{tmax} °C · zmrzovanje {fl} m",
         "depth": "Snežna odeja (model) spodaj {base} · vrh {top} cm",
         "lifts": "Žičnice", "avalanche": "Plazovi", "all": "Vsa smučišča ({n})",
@@ -23,8 +25,9 @@ TEXT = {
                   "warm": "ZMRZOVANJE NAD VRHOM"},
     },
     "en": {
-        "title": "<b>Snow check</b> (summit forecasts, Open-Meteo)\n",
-        "snow": "Next 48 h {next} cm · last 48 h {past} cm · 7 d {week} cm",
+        "title": "<b>Snow check</b> · {date}\n(summit forecasts, Open-Meteo)\n",
+        "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        "snow": "Next 48 h {next} cm · last 48 h {past} cm · 7 d (to {end}) {week} cm",
         "weather": "Gusts {gust} km/h · {tmin}/{tmax} °C · FL {fl} m",
         "depth": "Snow depth (model) base {base} · top {top} cm",
         "lifts": "Lifts", "avalanche": "Avalanche", "all": "All {n} resorts",
@@ -96,12 +99,18 @@ def n(v):
     return "–" if v is None else str(round(v))  # round() avoids "-0"
 
 
-lines = [L["title"]]
+def day_label(iso):
+    d = date.fromisoformat(iso)
+    return f"{L['days'][d.weekday()]} {d.day}. {d.month}."
+
+
+dates = data[0]["daily"]["time"]
+lines = [L["title"].format(date=day_label(dates[t]))]
 for x in shown:
     flags = f"\n⚑ {', '.join(L['flags'][f] for f in x['flags'])}" if x["flags"] else ""
     lines.append(
         f"<b>{html.escape(x['name'])}</b> {str(x['base']) + '–' if x.get('base') else ''}{x['summit']} m\n"
-        + L["snow"].format(next=n(x["next48"]), past=n(x["past48"]), week=n(x["week"])) + "\n"
+        + L["snow"].format(next=n(x["next48"]), past=n(x["past48"]), week=n(x["week"]), end=day_label(dates[t + 6])) + "\n"
         + L["weather"].format(gust=n(x["gust"]), tmin=n(x["tmin"]), tmax=n(x["tmax"]), fl=n(x["fl"])) + "\n"
         + L["depth"].format(base=n(x["depth_base"]), top=n(x["depth_top"]))
         + f"{flags}\n<a href=\"{x['lifts']}\">{L['lifts']}</a> · "
